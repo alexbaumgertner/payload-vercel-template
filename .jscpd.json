@@ -1,0 +1,17 @@
+{
+  "path": ["src"],
+  "format": ["typescript", "tsx", "css"],
+  "ignore": [
+    "**/payload-types.ts",
+    "**/migrations/**",
+    "**/app/(payload)/**",
+    "**/*.d.ts",
+    "**/importMap.js"
+  ],
+  "minLines": 8,
+  "minTokens": 70,
+  "reporters": ["json"],
+  "output": "./.jscpd-report",
+  "silent": true,
+  "gitignore": true
+}

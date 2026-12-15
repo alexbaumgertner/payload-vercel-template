@@ -1,7 +1,7 @@
 ---
 id: 004
 title: See copy-pasted code in CI before it spreads
-status: draft
+status: approved
 ---
 
 # 004 — Duplicate detector (jscpd)

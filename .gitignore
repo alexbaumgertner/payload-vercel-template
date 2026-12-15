@@ -32,3 +32,4 @@ next-env.d.ts
 .vercel
 .idea/
 npm-debug.log*
+.jscpd-report/
