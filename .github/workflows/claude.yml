@@ -90,7 +90,6 @@ jobs:
               printf '%s' "$COMMENT_BODY" | grep -qF '@claude' || deny "comment has no @claude"
               if [ "$ISSUE_IS_PR" = "true" ]; then
                 require_same_repo_pr "$ISSUE_NUMBER"
-              else
                 finish "$ISSUE_NUMBER" answer "owner comment on PR #${ISSUE_NUMBER}"
               fi
               [ "$ISSUE_AUTHOR" = "$OWNER" ] || deny "issue author is not the owner"
