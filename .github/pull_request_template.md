@@ -22,6 +22,18 @@ docs/stories/<NNN-slug>.md — status set to `done` (or the task this PR impleme
 
 <Anything ambiguous: what you chose (the conservative option) and what you need decided. "None" if none.>
 
+## Key decisions
+
+<Up to five decisions made without asking; what to verify in bold. «нет» if none.>
+
+## Компромиссы и сомнения
+
+<«нет» if none.>
+
+## Что задето
+
+<Collections, access, migrations, env vars, dependencies. «нет» if none.>
+
 ## Checks
 
 - [ ] `pnpm format:check`
