@@ -155,6 +155,21 @@ Several copies of the repo (worktrees, parallel agents) can run side by side on 
 - PR description: story id, which criteria are covered by which tests, anything left for the human (migration to
   review, env var to add in Vercel), open questions. Template: `.github/pull_request_template.md`.
 
+## GitHub Actions
+
+Runs from `.github/workflows/claude.yml` (owner labels an own issue `claude`, or writes `@claude`) and
+`claude-fix.yml` (Codex review or red CI on a `claude/*` PR, at most 2 rounds, then `needs-human`). No human is watching.
+
+- One issue = one branch `claude/issue-<n>-…` = one PR. The workflow opens the PR, not you. Your last message becomes the
+  PR description: the decision report the owner reviews instead of the code. Sections: `## Что сделано`,
+  `## Key decisions` (up to five decisions you made yourself; what to verify in bold), `## Компромиссы и сомнения`,
+  `## Что задето` (collections, access, migrations, env vars, dependencies) and `## Проверка` (criterion → command →
+  real output). Write «нет» for an empty section; `pr-report.yml` fails the PR without them.
+- Run `pnpm check` and, if you touched collections, access or migrations, `pnpm test:int` before finishing. e2e and
+  Preview run in CI; do not wait for them.
+- A fix round starts with one line «Причина: …» in a PR comment. If the cause changes between rounds, stop and ask in the PR.
+- Do not change `.github/**`: workflow changes are the owner's.
+
 ## Code Review Rules
 
 Report only P0/P1 findings.
