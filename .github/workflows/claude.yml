@@ -205,6 +205,8 @@ jobs:
         if: success() && needs.gate.outputs.kind == 'answer'
         env:
           GH_TOKEN: ${{ github.token }}
+          # Правка описания токеном workflow не запускает pull_request: edited, поэтому PR report не перепроверится.
+          PR_TOKEN: ${{ secrets.PR_TOKEN }}
           REPO: ${{ github.repository }}
           NUMBER: ${{ needs.gate.outputs.number }}
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
@@ -219,6 +221,10 @@ jobs:
           old="$(gh api "repos/${REPO}/pulls/${NUMBER}" --jq '.body // ""')"
           closes="$(printf '%s\n' "$old" | grep -E '^(Closes|Fixes) #[0-9]+' || true)"
           printf '%s\n\n%s\n' "$report" "$closes" > pr-body.md
+          if [ -n "$PR_TOKEN" ] && GH_TOKEN="$PR_TOKEN" gh api -X PATCH "repos/${REPO}/pulls/${NUMBER}" -F body=@pr-body.md --jq '.html_url'; then
+            exit 0
+          fi
+          echo "::warning::PR_TOKEN missing or refused: description updated with the workflow token; PR report will not re-run until the next push or a manual edit."
           gh api -X PATCH "repos/${REPO}/pulls/${NUMBER}" -F body=@pr-body.md --jq '.html_url'
 
       # PR открывает шаг без LLM от имени владельца: так стартуют CI и авторевью Codex.
