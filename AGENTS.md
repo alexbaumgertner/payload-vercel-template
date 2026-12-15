@@ -169,6 +169,12 @@ Runs from `.github/workflows/claude.yml` (owner labels an own issue `claude`, or
   Preview run in CI; do not wait for them.
 - A fix round starts with one line «Причина: …» in a PR comment. If the cause changes between rounds, stop and ask in the PR.
 - Do not change `.github/**`: workflow changes are the owner's.
+- The issue you were given is the approved spec: an owner-labelled issue with Given/When/Then criteria counts as a
+  story with `status: approved`. Do not stop to write a draft story; put the criteria → tests table in the report.
+- New checks go into `package.json` scripts called from `pnpm check` (CI already runs it), not into workflows.
+  A dependency named in the issue may be added with `pnpm add -D --save-exact <pkg>`; explain it under `## Что задето`.
+- Your final message is the PR description. It must start with `## Что сделано` and contain every section above,
+  even when you stopped early (then say why under `## Компромиссы и сомнения`).
 
 ## Code Review Rules
 

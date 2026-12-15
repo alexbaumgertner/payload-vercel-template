@@ -160,7 +160,7 @@ jobs:
             --model ${{ steps.round.outputs.model }}
             --max-turns 40
             --permission-mode acceptEdits
-            --allowedTools "Bash(pnpm install --frozen-lockfile),Bash(pnpm check),Bash(pnpm typecheck),Bash(pnpm lint),Bash(pnpm format),Bash(pnpm test:unit),Bash(pnpm test:int),Bash(pnpm exec vitest:*),Bash(pnpm exec prettier:*),Bash(pnpm generate:types),Bash(pnpm generate:importmap),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push),Bash(git push origin HEAD),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh run view:*),Bash(gh api graphql:*),Bash(gh api repos/*/pulls/*/comments/*/replies:*)"
+            --allowedTools "Bash(pnpm install --frozen-lockfile),Bash(pnpm install),Bash(pnpm check),Bash(pnpm typecheck),Bash(pnpm lint),Bash(pnpm format),Bash(pnpm test:unit),Bash(pnpm test:int),Bash(pnpm exec vitest:*),Bash(pnpm exec prettier:*),Bash(pnpm generate:types),Bash(pnpm generate:importmap),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push),Bash(git push origin HEAD),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh run view:*),Bash(gh api graphql:*),Bash(gh api repos/*/pulls/*/comments/*/replies:*)"
             --disallowedTools "WebFetch,WebSearch"
 
       - name: Record agent usage
