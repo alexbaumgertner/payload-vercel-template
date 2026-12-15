@@ -177,7 +177,7 @@ jobs:
             --model ${{ needs.gate.outputs.model }}
             --max-turns 60
             --permission-mode acceptEdits
-            --allowedTools "Bash(pnpm add -D --save-exact:*),Bash(pnpm install),Bash(pnpm check),Bash(pnpm typecheck),Bash(pnpm lint),Bash(pnpm format),Bash(pnpm test:unit),Bash(pnpm test:int),Bash(pnpm exec vitest:*),Bash(pnpm exec prettier:*),Bash(pnpm generate:types),Bash(pnpm generate:importmap),Bash(pnpm migrate:create:*),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh pr diff:*)"
+            --allowedTools "Bash(pnpm add -D --save-exact:*),Bash(pnpm check:*),Bash(pnpm install),Bash(pnpm check),Bash(pnpm typecheck),Bash(pnpm lint),Bash(pnpm format),Bash(pnpm test:unit),Bash(pnpm test:int),Bash(pnpm exec vitest:*),Bash(pnpm exec prettier:*),Bash(pnpm generate:types),Bash(pnpm generate:importmap),Bash(pnpm migrate:create:*),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh pr diff:*)"
             --disallowedTools "WebFetch,WebSearch"
 
       - name: Record agent usage
@@ -198,6 +198,28 @@ jobs:
           name: agent-usage-${{ github.run_id }}-${{ github.run_attempt }}
           path: agent-usage.json
           retention-days: 30
+
+      # Ответ на @claude в PR: если агент прислал новый отчёт, он заменяет описание PR
+      # (иначе проверка PR report остаётся красной на старом описании). Без LLM.
+      - name: Update the PR report
+        if: success() && needs.gate.outputs.kind == 'answer'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ needs.gate.outputs.number }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ] || { echo "No execution file."; exit 0; }
+          report="$(jq -r '(if type == "array" then . else [.] end) | map(select(.type == "result")) | last | .result // ""' "$EXECUTION_FILE")"
+          case "$report" in
+            "## Что сделано"*) ;;
+            *) echo "The answer is not a report; PR description unchanged."; exit 0 ;;
+          esac
+          old="$(gh api "repos/${REPO}/pulls/${NUMBER}" --jq '.body // ""')"
+          closes="$(printf '%s\n' "$old" | grep -E '^(Closes|Fixes) #[0-9]+' || true)"
+          printf '%s\n\n%s\n' "$report" "$closes" > pr-body.md
+          gh api -X PATCH "repos/${REPO}/pulls/${NUMBER}" -F body=@pr-body.md --jq '.html_url'
 
       # PR открывает шаг без LLM от имени владельца: так стартуют CI и авторевью Codex.
       - name: Open the pull request
