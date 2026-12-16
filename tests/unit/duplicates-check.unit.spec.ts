@@ -28,6 +28,14 @@ describe('duplicates-check', () => {
     expect(warn.markdown).toContain('mode is `warn`')
   })
 
+  test('fails on any clone when the threshold is 0', () => {
+    expect(summarize(report(0.3), 0, 'fail').exitCode).toBe(1)
+    // jscpd can round a tiny clone down to 0%: it still fails.
+    const rounded = summarize(report(0), 0, 'fail')
+    expect(rounded.exitCode).toBe(1)
+    expect(rounded.markdown).toContain('failing')
+  })
+
   test('suggests lowering the threshold', () => {
     const { exitCode, markdown } = summarize(report(2), 5, 'fail')
     expect(exitCode).toBe(0)

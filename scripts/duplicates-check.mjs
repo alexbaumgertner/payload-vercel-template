@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Duplicate-code report for CI (jscpd). Runs jscpd with `.jscpd.json`, then summarises the JSON report.
 //
-//   node scripts/duplicates-check.mjs [warn|fail]      (default: warn)
+//   node scripts/duplicates-check.mjs [warn|fail]      (default: warn; `pnpm check:duplicates` uses fail)
 //
 // The threshold lives in `.jscpd-threshold` (a single number, percent of duplicated lines). Ratchet: it may only
-// go down. In `warn` mode the exit code is always 0; in `fail` mode it is 1 above the threshold.
+// go down. In `warn` mode the exit code is always 0; in `fail` mode it is 1 above the threshold
+// (with threshold 0: on any duplicated block).
 // The Markdown summary goes to $GITHUB_STEP_SUMMARY when set, otherwise to stdout.
 
 import { spawnSync } from 'node:child_process'
@@ -21,7 +22,7 @@ function range(file) {
 
 /**
  * Pure: report (jscpd JSON) + threshold (percent) + mode → { exitCode, markdown }.
- * `fail` exits 1 only when the percentage is above the threshold.
+ * `fail` exits 1 only when the percentage is above the threshold (threshold 0: any clone fails).
  */
 export function summarize(report, threshold, mode = 'warn') {
   const clones = report.duplicates ?? []
@@ -33,7 +34,8 @@ export function summarize(report, threshold, mode = 'warn') {
     return { exitCode: 0, markdown: lines.join('\n') + '\n' }
   }
 
-  const above = percentage > threshold
+  // With a zero threshold any clone counts: jscpd can round a tiny clone down to 0%.
+  const above = percentage > threshold || (threshold === 0 && clones.length > 0)
   lines.push(
     `${clones.length} duplicated block(s), ${percentage}% of lines (threshold ${threshold}%, mode \`${mode}\`).`,
     '',

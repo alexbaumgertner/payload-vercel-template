@@ -17,12 +17,12 @@ status: approved
 3. `[edge]` **Given** the percentage is below the stored threshold **when** the check runs **then** it reports that the threshold can be lowered (ratchet: the threshold may only go down, never up).
 4. `[edge]` **Given** `src/payload-types.ts`, `src/migrations/` and other generated files **when** the check runs **then** they are not scanned.
 5. `[edge]` **Given** no duplicates **when** the check runs **then** the summary says so and exits 0.
+6. `[edge]` **Given** the threshold is 0 and a PR adds one duplicated block **when** `pnpm check:duplicates` runs (fail mode, part of `pnpm check`) **then** it exits non-zero, even if jscpd rounds the percentage down to 0.
 
 ## Out of scope
 
 - LLM-based judgement of duplicates; auto-refactoring.
 - Scanning `tests/` and `scripts/`.
-- Switching to `fail` mode — a one-line change after the number is stable on `main`.
 
 ## Plan (needs approval)
 
@@ -40,3 +40,4 @@ status: approved
 | 3   | `tests/unit/duplicates-check.unit.spec.ts` › suggests lowering the threshold             | unit  |
 | 4   | `tests/unit/duplicates-check.unit.spec.ts` › config ignores generated files              | unit  |
 | 5   | `tests/unit/duplicates-check.unit.spec.ts` › reports a clean run                         | unit  |
+| 6   | `tests/unit/duplicates-check.unit.spec.ts` › fails on any clone when the threshold is 0  | unit  |
