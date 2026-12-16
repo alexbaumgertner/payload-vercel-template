@@ -178,6 +178,7 @@ jobs:
             --model ${{ needs.gate.outputs.model }}
             --max-turns 60
             --permission-mode acceptEdits
+            --append-system-prompt "Write everything in English. If you changed code, your final message is the full PR report and starts with '## Summary' (AGENTS.md, section GitHub Actions); on a PR it replaces the description."
             --allowedTools "Bash(pnpm add -D --save-exact:*),Bash(pnpm install --frozen-lockfile),Bash(pnpm run:*),Bash(pnpm install),Bash(pnpm check),Bash(pnpm typecheck),Bash(pnpm lint),Bash(pnpm format),Bash(pnpm test:unit),Bash(pnpm test:int),Bash(pnpm exec vitest:*),Bash(pnpm exec prettier:*),Bash(pnpm generate:types),Bash(pnpm generate:importmap),Bash(pnpm migrate:create:*),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh pr diff:*)"
             --disallowedTools "WebFetch,WebSearch"
 
