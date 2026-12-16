@@ -172,7 +172,8 @@ Runs from `.github/workflows/claude.yml` (owner labels an own issue `claude`, or
 - The issue you were given is the approved spec: an owner-labelled issue with Given/When/Then criteria counts as a
   story with `status: approved`. Do not stop to write a draft story; put the criteria → tests table in the report.
 - New checks go into `package.json` scripts named `check:<name>` and called from `pnpm check` (CI already runs it),
-  not into workflows. You may run `pnpm check:<name>`; run a new check for real before reporting it.
+  not into workflows. Run them as `pnpm run check:<name>` (the allow-list matches `pnpm run`), for real, before reporting.
+  On a PR branch, run `pnpm install --frozen-lockfile` first: the job installs dependencies from `main`.
   A dependency named in the issue may be added with `pnpm add -D --save-exact <pkg>`; explain it under `## Что задето`.
 - Your final message is the PR description. It must start with `## Что сделано` and contain every section above,
   even when you stopped early (then say why under `## Компромиссы и сомнения`).
