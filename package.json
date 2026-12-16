@@ -29,7 +29,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm typecheck && pnpm lint && pnpm test:unit",
+    "check": "pnpm typecheck && pnpm lint && pnpm test:unit && pnpm run check:duplicates",
     "check:duplicates": "node scripts/duplicates-check.mjs",
     "test": "pnpm test:unit && pnpm test:browser && pnpm test:int && pnpm test:e2e",
     "test:unit": "vitest run --project unit",
