@@ -1,7 +1,8 @@
-# Отчёт о решениях в PR (вместо чтения кода) и размер PR.
-# Блокирует: нет обязательных разделов отчёта или они пустые («нет» — допустимый ответ).
-# Не блокирует: размер. PR больше PR_WARN_LINES строк (без lock-файла и сгенерированных данных)
-# получает предупреждение — такой PR смотрим по отчёту о решениях в описании.
+# Decision report in the PR (reviewed instead of the code) and PR size.
+# Blocks: a required report section is missing or empty ("none" is a valid answer).
+# Does not block: size. A PR over PR_WARN_LINES lines (without the lock file and generated files)
+# gets a warning; such a PR is reviewed by the decision report in its description.
+# All PR text is in English, section headings included.
 
 name: PR report
 
@@ -30,7 +31,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           BODY: ${{ github.event.pull_request.body }}
           WARN_LINES: ${{ vars.PR_WARN_LINES || '400' }}
-          # Не считаются: lock-файл, сгенерированные типы и миграции.
+          # Not counted: the lock file, generated types and migrations.
           IGNORE: '^(pnpm-lock\.yaml|src/payload-types\.ts|src/migrations/.*)$'
         run: |
           set -euo pipefail
@@ -46,16 +47,16 @@ jobs:
             echo "::warning::PR changes ${total} lines (more than ${WARN_LINES}). Review it by the decision report in the PR description; consider splitting the task."
           fi
 
-          # Текст раздела «## <name>» без пустых строк, комментариев и пустых пунктов списка.
+          # Text of the "## <name>" section without blank lines, comments and empty list items.
           section() {
             printf '%s\n' "$BODY" | tr -d '\r' | sed 's/<!--.*-->//g' \
               | awk -v h="## $1" 'index($0, "## ") == 1 { f = ($0 == h); next } f' \
               | grep -vE '^[[:space:]]*([-*][[:space:]]*)?$' || true
           }
           fail=0
-          for name in "Key decisions" "Компромиссы и сомнения" "Что задето"; do
+          for name in "Key decisions" "Trade-offs and doubts" "Affected areas"; do
             if [ -z "$(section "$name")" ]; then
-              echo "::error::The PR description needs a non-empty '## ${name}' section (write «нет» if there is nothing)."
+              echo "::error::The PR description needs a non-empty '## ${name}' section (write "none" if there is nothing)."
               fail=1
             fi
           done

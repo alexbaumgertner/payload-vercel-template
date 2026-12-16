@@ -1,18 +1,19 @@
-# Агент Claude: берёт задачу и работает в ветке; PR открывает workflow.
+# Claude agent: takes a task and works on a branch; the workflow opens the PR.
 #
-# Запуск (только владелец репозитория):
-#   1. Метка `claude` на issue, которое написал владелец -> агент делает задачу.
-#   2. `@claude ...` в комментарии владельца к своему issue или к PR из этого репо -> агент отвечает или правит.
-# Модель: Sonnet; метка `model:opus` на issue или PR -> Opus.
+# Triggers (repository owner only):
+#   1. Label `claude` on an issue written by the owner -> the agent implements it.
+#   2. `@claude ...` in an owner comment on their own issue or on a PR from this repo -> the agent answers or edits.
+# Model: Sonnet; label `model:opus` on the issue or PR -> Opus.
 #
-# Безопасность:
-#   - job `gate` проверяет, КТО и ЧТО запустил; любой отказ или сбой проверки -> агент не запускается.
-#   - Агент видит только комментарии владельца, у него короткий список команд и нет веба.
-#   - Нет прав `actions`/`workflows`: агент не меняет workflows.
-# Не добавлять: allowed_non_write_users, allow_fork_prs.
+# Security:
+#   - job `gate` checks WHO triggered it and WHAT; any denial or check failure -> the agent does not run.
+#   - The agent sees only owner comments, has a short command list and no web.
+#   - No `actions`/`workflows` permissions: the agent does not change workflows.
+# Do not add: allowed_non_write_users, allow_fork_prs.
 #
-# Секреты: CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`), PR_TOKEN (fine-grained PAT владельца,
-# только этот репо, Pull requests: Read and write) — без него PR придётся открывать вручную.
+# Secrets: CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`), PR_TOKEN (owner's fine-grained PAT,
+# this repo only, Pull requests: Read and write); without it the PR has to be opened by hand.
+# All PR text is in English (AGENTS.md -> GitHub Actions).
 
 name: Claude
 
@@ -42,7 +43,7 @@ jobs:
       kind: ${{ steps.check.outputs.kind }}
       model: ${{ steps.check.outputs.model }}
     steps:
-      # Без checkout: код из репо не влияет на проверку. Значения события — только через env.
+      # No checkout: repo code cannot affect the check. Event values go through env only.
       - name: Check who started this run
         id: check
         env:
@@ -93,7 +94,7 @@ jobs:
                 finish "$ISSUE_NUMBER" answer "owner comment on PR #${ISSUE_NUMBER}"
               fi
               [ "$ISSUE_AUTHOR" = "$OWNER" ] || deny "issue author is not the owner"
-              # Комментарий к issue может дать код: после него тоже открываем PR, если есть коммиты.
+              # An issue comment can produce code: open a PR after it too if there are commits.
               finish "$ISSUE_NUMBER" implement "owner comment on issue #${ISSUE_NUMBER}"
               ;;
             pull_request_review_comment)
@@ -118,8 +119,8 @@ jobs:
     if: needs.gate.outputs.allowed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # concurrency на уровне job: пропущенный запуск (чужой комментарий, ответ самого агента)
-    # не вытесняет запуск владельца, который ждёт в очереди.
+    # Job-level concurrency: a skipped run (someone else's comment, the agent's own reply)
+    # does not cancel an owner run waiting in the queue.
     concurrency:
       group: claude-${{ needs.gate.outputs.number }}
       cancel-in-progress: false
@@ -172,7 +173,7 @@ jobs:
           include_comments_by_actor: ${{ github.repository_owner }}
           additional_permissions: |
             actions: read
-          # acceptEdits делает --allowedTools строгим списком; git commit/push агент делает через action.
+          # acceptEdits makes --allowedTools a strict list; the agent commits and pushes through the action.
           claude_args: |
             --model ${{ needs.gate.outputs.model }}
             --max-turns 60
@@ -199,13 +200,13 @@ jobs:
           path: agent-usage.json
           retention-days: 30
 
-      # Ответ на @claude в PR: если агент прислал новый отчёт, он заменяет описание PR
-      # (иначе проверка PR report остаётся красной на старом описании). Без LLM.
+      # Answer to @claude on a PR: if the agent sent a new report, it replaces the PR description
+      # (otherwise PR report stays red on the old description). No LLM.
       - name: Update the PR report
         if: success() && needs.gate.outputs.kind == 'answer'
         env:
           GH_TOKEN: ${{ github.token }}
-          # Правка описания токеном workflow не запускает pull_request: edited, поэтому PR report не перепроверится.
+          # An edit with the workflow token does not trigger pull_request: edited, so PR report would not re-run.
           PR_TOKEN: ${{ secrets.PR_TOKEN }}
           REPO: ${{ github.repository }}
           NUMBER: ${{ needs.gate.outputs.number }}
@@ -215,7 +216,7 @@ jobs:
           [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ] || { echo "No execution file."; exit 0; }
           report="$(jq -r '(if type == "array" then . else [.] end) | map(select(.type == "result")) | last | .result // ""' "$EXECUTION_FILE")"
           case "$report" in
-            "## Что сделано"*) ;;
+            "## Summary"*) ;;
             *) echo "The answer is not a report; PR description unchanged."; exit 0 ;;
           esac
           old="$(gh api "repos/${REPO}/pulls/${NUMBER}" --jq '.body // ""')"
@@ -227,7 +228,7 @@ jobs:
           echo "::warning::PR_TOKEN missing or refused: description updated with the workflow token; PR report will not re-run until the next push or a manual edit."
           gh api -X PATCH "repos/${REPO}/pulls/${NUMBER}" -F body=@pr-body.md --jq '.html_url'
 
-      # PR открывает шаг без LLM от имени владельца: так стартуют CI и авторевью Codex.
+      # A no-LLM step opens the PR as the owner, so CI and the Codex auto-review start.
       - name: Open the pull request
         if: success() && needs.gate.outputs.kind == 'implement'
         env:
@@ -246,7 +247,7 @@ jobs:
             exit 0
           fi
           if [ -z "$BRANCH" ]; then echo "No branch from the agent."; exit 0; fi
-          # Чтение — токеном workflow, ошибка API роняет шаг. PAT нужен только для создания PR.
+          # Reads use the workflow token; an API error fails the step. The PAT is only for creating the PR.
           ahead="$(gh api "repos/${REPO}/compare/${BASE}...${BRANCH}" --jq '.ahead_by')"
           if [ "$ahead" = "0" ]; then echo "Branch ${BRANCH} has no new commits."; exit 0; fi
           open="$(gh api "repos/${REPO}/pulls?state=open&head=${REPO%%/*}:${BRANCH}" --jq 'length')"
@@ -256,21 +257,21 @@ jobs:
             summary="$(jq -r '(if type == "array" then . else [.] end) | map(select(.type == "result")) | last | .result // ""' "$EXECUTION_FILE")"
           fi
           if [ -z "$summary" ]; then
-            summary="$(printf '## Что сделано\n\n## Key decisions\n\n## Компромиссы и сомнения\n\n## Что задето\n\n## Проверка')"
+            summary="$(printf '## Summary\n\n## Key decisions\n\n## Trade-offs and doubts\n\n## Affected areas\n\n## Verification')"
           fi
           printf '%s\n\nCloses #%s\n' "$summary" "$NUMBER" > pr-body.md
           if url="$(GH_TOKEN="$PR_TOKEN" gh api "repos/${REPO}/pulls" -f title="$TITLE" -f head="$BRANCH" -f base="$BASE" -F body=@pr-body.md --jq '.html_url')"; then
             echo "Opened ${url}"; exit 0
           fi
-          # PAT не сработал (404 = токен не видит репо, 403 = нет права Pull requests: write).
-          # PR всё равно открываем токеном workflow, но CI на нём сам не стартует.
+          # The PAT failed (404 = the token cannot see the repo, 403 = no Pull requests: write).
+          # Open the PR with the workflow token anyway; CI will not start on it by itself.
           echo "::error::PR_TOKEN cannot create pull requests in ${REPO}. Give the token access to this repository with Pull requests: Read and write."
-          # Токеном workflow PR создаётся, только если в Settings → Actions разрешено создавать PR.
+          # The workflow token can create a PR only if Settings → Actions allows creating PRs.
           url="$(gh api "repos/${REPO}/pulls" -f title="$TITLE" -f head="$BRANCH" -f base="$BASE" -F body=@pr-body.md --jq '.html_url')" ||
-            url="не открыт, откройте вручную: https://github.com/${REPO}/compare/${BASE}...${BRANCH}?expand=1"
+            url="not opened, open it by hand: https://github.com/${REPO}/compare/${BASE}...${BRANCH}?expand=1"
           gh api "repos/${REPO}/issues/${NUMBER}/comments" -F body=@- <<EOF_MSG >/dev/null
-          PR без \`PR_TOKEN\`: ${url}
+          PR without \`PR_TOKEN\`: ${url}
 
-          Токен не смог создать PR (нет доступа к репозиторию или права Pull requests: write), поэтому CI и проверка отчёта на этом PR сами не запустились. Почините токен и закройте и снова откройте PR, чтобы они стартовали.
+          The token could not create the PR (no access to the repository or no Pull requests: write), so CI and the report check did not start on this PR. Fix the token, then close and reopen the PR to start them.
           EOF_MSG
           exit 1

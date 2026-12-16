@@ -161,22 +161,23 @@ Runs from `.github/workflows/claude.yml` (owner labels an own issue `claude`, or
 `claude-fix.yml` (Codex review or red CI on a `claude/*` PR, at most 2 rounds, then `needs-human`). No human is watching.
 
 - One issue = one branch `claude/issue-<n>-…` = one PR. The workflow opens the PR, not you. Your last message becomes the
-  PR description: the decision report the owner reviews instead of the code. Sections: `## Что сделано`,
-  `## Key decisions` (up to five decisions you made yourself; what to verify in bold), `## Компромиссы и сомнения`,
-  `## Что задето` (collections, access, migrations, env vars, dependencies) and `## Проверка` (criterion → command →
-  real output). Write «нет» for an empty section; `pr-report.yml` fails the PR without them.
+  PR description: the decision report the owner reviews instead of the code. Sections: `## Summary`,
+  `## Key decisions` (up to five decisions you made yourself; what to verify in bold), `## Trade-offs and doubts`,
+  `## Affected areas` (collections, access, migrations, env vars, dependencies) and `## Verification` (criterion →
+  command → real output). Write "none" for an empty section; `pr-report.yml` fails the PR without them.
+- All PR text is in English: description, section headings, PR comments and commit messages.
 - Run `pnpm check` and, if you touched collections, access or migrations, `pnpm test:int` before finishing. e2e and
   Preview run in CI; do not wait for them.
-- A fix round starts with one line «Причина: …» in a PR comment. If the cause changes between rounds, stop and ask in the PR.
+- A fix round starts with one line "Cause: …" in a PR comment. If the cause changes between rounds, stop and ask in the PR.
 - Do not change `.github/**`: workflow changes are the owner's.
 - The issue you were given is the approved spec: an owner-labelled issue with Given/When/Then criteria counts as a
   story with `status: approved`. Do not stop to write a draft story; put the criteria → tests table in the report.
 - New checks go into `package.json` scripts named `check:<name>` and called from `pnpm check` (CI already runs it),
   not into workflows. Run them as `pnpm run check:<name>` (the allow-list matches `pnpm run`), for real, before reporting.
   On a PR branch, run `pnpm install --frozen-lockfile` first: the job installs dependencies from `main`.
-  A dependency named in the issue may be added with `pnpm add -D --save-exact <pkg>`; explain it under `## Что задето`.
-- Your final message is the PR description. It must start with `## Что сделано` and contain every section above,
-  even when you stopped early (then say why under `## Компромиссы и сомнения`).
+  A dependency named in the issue may be added with `pnpm add -D --save-exact <pkg>`; explain it under `## Affected areas`.
+- Your final message is the PR description. It must start with `## Summary` and contain every section above,
+  even when you stopped early (then say why under `## Trade-offs and doubts`).
 
 ## Code Review Rules
 

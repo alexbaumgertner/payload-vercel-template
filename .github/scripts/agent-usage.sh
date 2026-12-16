@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Учёт расхода одного запуска Claude: строка в Job summary и agent-usage.json для артефакта.
-# Без LLM: только jq по execution_file из claude-code-action.
-# Вход (env): EXECUTION_FILE, KIND, NUMBER, ROUND, CONCLUSION.
-# Ошибки учёта не валят запуск: шаг вызывается с continue-on-error.
+# Usage of one Claude run: a Job summary row and agent-usage.json for the artifact.
+# No LLM: only jq over claude-code-action's execution_file.
+# Input (env): EXECUTION_FILE, KIND, NUMBER, ROUND, CONCLUSION.
+# Accounting errors do not fail the run: the step uses continue-on-error.
 set -uo pipefail
 
 out="agent-usage.json"
@@ -38,9 +38,9 @@ else
 fi
 
 {
-  echo "### Расход агента"
+  echo "### Agent usage"
   echo
-  echo "| Issue/PR | Тип | Круг | Модель | Ходы | Токены in/out | Cache read/write | \$ (API-экв.) | Время, с |"
+  echo "| Issue/PR | Kind | Round | Model | Turns | Tokens in/out | Cache read/write | \$ (API equiv.) | Time, s |"
   echo "|---|---|---|---|---|---|---|---|---|"
   jq -r '"| #\(.number // "?") | \(.kind) | \(.round // 0) | \(.model // "?") | \(.turns // "?") | \(.input_tokens // "?")/\(.output_tokens // "?") | \(.cache_read // "?")/\(.cache_write // "?") | \(.cost_usd // "?") | \(.duration_s // "?") |"' "$out"
 } >> "$GITHUB_STEP_SUMMARY"
