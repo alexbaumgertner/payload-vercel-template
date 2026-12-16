@@ -1,10 +1,10 @@
-# Автоматические круги правок для PR агента (ветки claude/*):
-#   review-fix — после ревью Codex с нерешёнными тредами Codex;
-#   ci-fix     — после красного CI.
-# Не больше AGENT_MAX_ROUNDS кругов (по умолчанию 2) на PR, общий счёт по меткам agent-round-N.
-# Потом метка needs-human и агент молчит. Метка needs-human вручную тоже останавливает круги.
-# Проверка и резервирование круга идут в том же job, что и правка, под общей блокировкой PR
-# (группа claude-<PR>, как у claude.yml): круги не задваиваются, устаревшие события пропускаются.
+# Automatic fix rounds for agent PRs (claude/* branches):
+#   review-fix: after a Codex review with unresolved Codex threads;
+#   ci-fix:     after red CI.
+# At most AGENT_MAX_ROUNDS rounds (default 2) per PR, counted by agent-round-N labels.
+# Then the needs-human label is added and the agent stays silent. A manual needs-human label also stops rounds.
+# The round is checked and reserved in the same job as the fix, under the PR lock
+# (group claude-<PR>, as in claude.yml): rounds are not doubled and stale events are skipped.
 
 name: Claude fix
 
@@ -81,7 +81,7 @@ jobs:
           { echo "pr=$pr"; echo "kind=$kind"; } >> "$GITHUB_OUTPUT"
           stop() { echo "go=false" >> "$GITHUB_OUTPUT"; echo "Skip: $1"; exit 0; }
 
-          # Пока job ждал блокировку, ветка могла уйти вперёд: старое событие не тратит круг.
+          # While the job waited for the lock, the branch may have moved on: a stale event does not spend a round.
           head="$(gh api "repos/${REPO}/pulls/${pr}" --jq '.head.sha')"
           [ "$head" = "$sha" ] || stop "event is for ${sha}, PR head is ${head}"
 
@@ -92,8 +92,8 @@ jobs:
           echo "model=$model" >> "$GITHUB_OUTPUT"
 
           if [ "$kind" = "review-fix" ]; then
-            # Только нерешённые треды, которые начал Codex.
-            # shellcheck disable=SC2016 # $o/$r/$n — переменные GraphQL
+            # Only unresolved threads started by Codex.
+            # shellcheck disable=SC2016 # $o/$r/$n are GraphQL variables
             open="$(gh api graphql \
               -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved comments(first:1){nodes{author{login}}}}}}}}' \
               -f o="${REPO%/*}" -f r="${REPO#*/}" -F n="$pr" \
@@ -105,10 +105,10 @@ jobs:
           if [ "$n" -ge "$MAX" ]; then
             gh api "repos/${REPO}/issues/${pr}/labels" -f 'labels[]=needs-human' > /dev/null
             gh api "repos/${REPO}/issues/${pr}/comments" \
-              -f body="Лимит автоматических правок (${MAX}) исчерпан: нужен человек. Чтобы продолжить, напиши \`@claude …\` или сними метку \`needs-human\` и одну из меток \`agent-round-N\`." > /dev/null
+              -f body="The automatic fix limit (${MAX}) is reached: a human is needed. To continue, write \`@claude …\` or remove the \`needs-human\` label and one of the \`agent-round-N\` labels." > /dev/null
             stop "round limit ${MAX} reached"
           fi
-          # Первый свободный номер: снятая вручную метка разрешает ровно один круг.
+          # First free number: a label removed by hand allows exactly one more round.
           k=1
           while printf '%s\n' "$labels" | grep -qx "agent-round-${k}"; do k=$((k + 1)); done
           gh api "repos/${REPO}/labels" -f name="agent-round-${k}" -f color=ededed > /dev/null 2>&1 || true
@@ -128,7 +128,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      # CI мог упасть именно на установке: тогда агент чинит её сам и повторяет pnpm install.
+      # CI may have failed at install: then the agent fixes it and re-runs pnpm install.
       - if: steps.round.outputs.go == 'true'
         continue-on-error: true
         run: pnpm install --frozen-lockfile
@@ -143,19 +143,19 @@ jobs:
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Запуск инициирован ревью Codex или push от Claude; кто и что — проверено выше.
+          # Triggered by a Codex review or a push from Claude; who and what were checked above.
           allowed_bots: 'chatgpt-codex-connector,claude'
           additional_permissions: |
             actions: read
           prompt: |
             REPO: ${{ github.repository }}
-            PR: #${{ steps.round.outputs.pr }}, круг ${{ steps.round.outputs.round }}.
-            Режим: ${{ steps.round.outputs.kind }}. Правила — раздел «GitHub Actions» в AGENTS.md.
-            review-fix: исправь ВСЕ нерешённые треды ревью Codex в этом PR (gh pr view, gh api graphql для тредов),
-            ответь в каждом треде одной строкой, что сделано или почему не согласен.
-            ci-fix: упавший запуск ${{ github.event.workflow_run.id }}; логи — gh run view ${{ github.event.workflow_run.id }} --log-failed.
-            Начни с комментария в PR «Причина: …» одной строкой. Прогони pnpm check (и pnpm test:int, если правка задевает коллекции или доступ), закоммить и запушь в текущую ветку.
-            Если правка меняет решения из описания PR, перечисли изменения в комментарии PR.
+            PR: #${{ steps.round.outputs.pr }}, round ${{ steps.round.outputs.round }}.
+            Mode: ${{ steps.round.outputs.kind }}. Rules: the "GitHub Actions" section of AGENTS.md. Write everything in English.
+            review-fix: fix ALL unresolved Codex review threads in this PR (gh pr view, gh api graphql for threads),
+            reply in each thread with one line: what was done or why you disagree.
+            ci-fix: failed run ${{ github.event.workflow_run.id }}; logs: gh run view ${{ github.event.workflow_run.id }} --log-failed.
+            Start with a one-line PR comment "Cause: …". Run pnpm check (and pnpm test:int if the fix touches collections or access), commit and push to the current branch.
+            If the fix changes decisions from the PR description, list the changes in a PR comment.
           claude_args: |
             --model ${{ steps.round.outputs.model }}
             --max-turns 40

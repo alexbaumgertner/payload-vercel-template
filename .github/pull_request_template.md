@@ -24,15 +24,15 @@ docs/stories/<NNN-slug>.md — status set to `done` (or the task this PR impleme
 
 ## Key decisions
 
-<Up to five decisions made without asking; what to verify in bold. «нет» if none.>
+<Up to five decisions made without asking; what to verify in bold. "none" if none.>
 
-## Компромиссы и сомнения
+## Trade-offs and doubts
 
-<«нет» if none.>
+<"none" if none.>
 
-## Что задето
+## Affected areas
 
-<Collections, access, migrations, env vars, dependencies. «нет» if none.>
+<Collections, access, migrations, env vars, dependencies. "none" if none.>
 
 ## Checks
 
